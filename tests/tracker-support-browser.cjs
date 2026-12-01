@@ -38,6 +38,7 @@ function fixture(){
   await p.locator('#date').fill('2027-01-04');await p.locator('#date').dispatchEvent('change');
   assert.equal(await p.locator('[name=midMorning_observation_offered]:checked').count(),0);
   assert.equal(await p.locator('#midMorning_noticed').inputValue(),'');
+  assert.equal(await p.locator('#midMorning_supportNote').inputValue(),'');
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth),true);
   assert.deepEqual(errors,[]);console.log('PASS: new snapshot saved and read back, blank preserved, old wording unchanged, no repeated snapshot, controls clear between dates, mobile width.');
  }finally{await browser.close();server.close();}

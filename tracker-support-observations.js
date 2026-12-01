@@ -34,5 +34,9 @@ document.addEventListener('change',event=>{
  if(typeof checkpoints==='undefined')return; // Setup preview has no tracker state or saves.
  const key=event.target.name?.replace(/_regulation$/,'');
  if(event.target.name?.endsWith('_regulation')&&!trackerSupportObservations.existing(key)&&event.target.value!=='Settled')toggleCheckpointDetails(key,true);
- if(event.target.id==='date'||event.target.id==='participant')trackerSupportObservations.clear();
+ if(event.target.id==='date'||event.target.id==='participant'){
+  const date=document.getElementById('date').value;
+  if(event.target.id==='date'&&records.some(r=>r.date===date))editRecord(date);
+  else {resetForm();document.getElementById('date').value=date;trackerSupportObservations.refresh();renderTrackerAccess();}
+ }
 });
