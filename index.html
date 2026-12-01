@@ -52,6 +52,7 @@ input[type=email]{width:100%;border:1px solid #cddae4;background:#fff;color:var(
 </main><div id="toast" class="toast" role="status" aria-live="polite"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="./email-code-auth.js"></script>
+<script src="./tracker-support-observations.js"></script>
 <script>
 const SUPABASE_URL = "https://fplfahemudvbeqqcmvbe.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_d96rRFBUU96nRKwYMDKRJA_Mo-BFkQd";
@@ -173,10 +174,11 @@ function buildCheckpoints(){
        '<div id="'+cp.key+'_supportPanel" class="support-panel">'+
          '<h4>More detail, only if useful</h4>'+
          '<p>Use this when extra context may help explain a period of dysregulation. You do not need to complete it at every checkpoint.</p>'+
-         '<div class="support-group"><div class="section-label">What was going on?</div><div class="chip-grid">'+contextChips+'</div></div>'+
+         trackerSupportObservations.html(cp.key)+
+         '<div class="support-group"><div class="section-label">What was happening just before? (tick any)</div><div class="chip-grid">'+contextChips+'</div></div>'+
          '<div class="support-group"><div class="section-label">What support was tried?</div><div class="chip-grid">'+strategyChips+'</div></div>'+
          '<div class="support-group"><div class="section-label">What seemed to happen?</div><div class="effect-grid">'+effectChips+'</div></div>'+
-         '<label class="field comment-field"><span>Anything else? <em>optional</em></span><textarea id="'+cp.key+'_supportNote" placeholder="Add nuance only if useful — e.g. noise increased after lunch, movement break helped briefly, no obvious trigger."></textarea></label>'+
+         '<label class="field comment-field"><span>Anything else? <em>optional</em></span><textarea rows="2" id="'+cp.key+'_supportNote" placeholder="Add nuance only if useful — e.g. noise increased after lunch, movement break helped briefly, no obvious trigger."></textarea></label>'+
        '</div>'+
      '</div>'+
      '<div class="grid" style="margin-top:12px"><label class="field"><span>Completed by <em>optional</em></span><input id="'+cp.key+'_completedBy" type="text" placeholder="e.g. EA, teacher"></label></div>'+
@@ -341,6 +343,7 @@ async function loadRecords(){
    const toUi=(dbKey)=>{
      const c=cpSet[dbKey]||{};
      return {
+       saved:!!c.tracker_day_id,
        participation:participationFromDb[c.participation]||"",
        regulation:regulationFromDb[c.regulation]||"",
        comment:c.comment||"",
@@ -433,11 +436,12 @@ async function saveCheckpoint(cpKey,reload=true){
    context_factors:checkedValues(cp.key+"_context"),
    support_strategies:checkedValues(cp.key+"_strategy"),
    support_effect:getRadio(cp.key+"_effect")||null,
-   support_note:document.getElementById(cp.key+"_supportNote").value.trim()||null,
+   support_note:trackerSupportObservations.note(cp.key,document.getElementById(cp.key+"_supportNote").value.trim()),
    completed_by:document.getElementById(cp.key+"_completedBy").value.trim()||null
  };
  const {error}=await db.from("school_checkpoints").upsert(row,{onConflict:"tracker_day_id,checkpoint"});
  if(error){alert(cp.label+" could not be saved: "+error.message);return false;}
+ document.getElementById(cp.key+"_supportNote").value=row.support_note||"";
  if(reload){await loadRecords();showToast(cp.label+" saved");}
  return true;
 }
@@ -472,6 +476,7 @@ async function saveRecord(){
 }
 
 function editRecord(date){
+ trackerSupportObservations.clear();
  const record=records.find(r=>r.date===date);
  if(!record)return;
  document.getElementById("date").value=record.date;
@@ -504,10 +509,12 @@ function editRecord(date){
  document.getElementById("formalProcess").value=record.incident?.formalProcess||"";
  document.getElementById("incidentCompletedBy").value=record.incident?.completedBy||"";
  toggleIncident();
+ trackerSupportObservations.refresh();
  window.scrollTo({top:0,behavior:"smooth"});
 }
 
 function resetForm(){
+ trackerSupportObservations.clear();
  document.querySelectorAll('input[type=radio]').forEach(x=>x.checked=false);
  document.querySelectorAll("textarea").forEach(x=>x.value="");
  ["morningCompletedBy","incidentCompletedBy",...checkpoints.map(cp=>cp.key+"_completedBy")].forEach(id=>{const x=document.getElementById(id);if(x)x.value=""});
@@ -667,6 +674,7 @@ function renderAll(){
  renderPatterns();
  renderReflections();
  renderProgress();
+ trackerSupportObservations.refresh();
 }
 
 function toggleIncident(){
