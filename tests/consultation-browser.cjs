@@ -29,13 +29,15 @@ const fixture=()=>{
  await p.evaluate(()=>{window.testRows[3].payload.discussion_stage='tracker_review';window.testRows[3].payload.review_order=0;window.testRows[3].payload.title='Report discussion';window.testRows[2].payload.status='superseded';});
  await p.locator('#refreshTeam').click();await p.locator('#reviewIntro').waitFor();
  assert.equal(await p.locator('#reviewIntro #commentForm').count(),1);
+ assert.equal(await p.locator('#contributions + #reviewResponseStart + #incidentSection').count(),1);
+ assert.match(await p.locator('#incidentSection .eyebrow').innerText(),/YOUR RESPONSE/);
  assert.equal(await p.locator('#contributionList > article').first().getAttribute('data-entry'),'entry-4');
  assert.equal(await p.locator('#contributionList > details [data-entry="entry-3"]').count(),1);
  await p.locator('[data-entry="entry-4"] [data-action=reply]').click();await p.locator('#commentForm textarea').fill('I suggest a clearer response.');await p.locator('#commentForm button[type=submit]').click();await p.waitForFunction(()=>window.testRows.some(x=>x.payload.answers['Comment or question']==='I suggest a clearer response.'));
  assert.equal(await p.evaluate(()=>window.testRows.find(x=>x.payload.answers['Comment or question']==='I suggest a clearer response.').parent_id),'entry-4');
  await p.locator('[data-entry="entry-4"] [data-action=edit]').click();await p.locator('#commentForm textarea').fill('Updated report discussion');await p.locator('#commentForm button[type=submit]').click();await p.waitForFunction(()=>window.testRows.find(x=>x.id==='entry-4').revision===2);
  assert.equal(await p.evaluate(()=>window.testRows.find(x=>x.id==='entry-4').payload.discussion_stage),'tracker_review');
- await p.setViewportSize({width:390,height:844});assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ await p.setViewportSize({width:390,height:844});assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);await p.locator('#reviewResponseStart').screenshot({path:path.join(root,'private/review-response-boundary.png')});
  await p.evaluate(()=>{delete window.testRows.find(x=>x.id==='entry-4').payload.discussion_stage;});await p.locator('#refreshTeam').click();await p.waitForFunction(()=>!document.getElementById('reviewIntro'));assert.equal(await p.locator('#incidentSection #commentForm').count(),1);
  const m=await page(true);await m.locator('#priorityForm textarea').fill('Private practice');await m.locator('#priorityForm button[type=submit]').click();await m.waitForFunction(()=>document.getElementById('contributionList').textContent.includes('Private practice'));assert.equal(await m.evaluate(()=>window.testCalls.filter(c=>c.name==='save_consultation_contribution').length),0);assert.equal(await m.locator('#purposeSettings').isVisible(),false);
  await m.locator('#reportFile').setInputFiles({name:'practice.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\nMock only')});await m.locator('#uploadForm button').click();await m.waitForFunction(()=>document.getElementById('reportList').textContent.includes('practice.pdf'));assert.equal(await m.evaluate(()=>window.testCalls.filter(c=>c.name==='save_consultation_contribution').length),0);
