@@ -44,7 +44,7 @@ returns text language sql stable security definer set search_path='' as $$
  join public.family_plan_workspaces w on w.id=a.plan_id
  join auth.users u on u.id=auth.uid() and lower(u.email)=a.email and u.email_confirmed_at is not null
  where a.plan_id=p_plan and a.active and w.active and auth.uid() is not null
- and (a.bound_user_id is null or a.bound_user_id=u.id)
+ and a.bound_user_id=u.id
  and (a.role<>'coordinator' or w.coordinator_id=u.id)
  limit 1
 $$;
@@ -155,7 +155,7 @@ begin
  if r is null then raise exception 'Not authorised'; end if;
  return coalesce((select jsonb_agg(jsonb_build_object('label',a.label,'role',a.role,'active',a.active,
  'self',exists(select 1 from auth.users u where u.id=auth.uid() and lower(u.email)=a.email),
- 'signed_up',exists(select 1 from auth.users u where lower(u.email)=a.email and u.email_confirmed_at is not null and (a.bound_user_id is null or a.bound_user_id=u.id)),
+ 'signed_up',exists(select 1 from auth.users u where lower(u.email)=a.email and u.email_confirmed_at is not null and a.bound_user_id=u.id),
  'email',case when r='coordinator' then a.email else null end) order by
  case a.role when 'parent_1' then 1 when 'parent_2' then 2 when 'coordinator' then 3 else 4 end,a.label)
  from private.family_plan_access a where a.plan_id=p_plan and (a.active or r='coordinator')),'[]'::jsonb);
@@ -217,3 +217,24 @@ grant execute on function private.family_plan_file_access(text,boolean) to authe
 create policy fp_file_upload on storage.objects for insert to authenticated with check(bucket_id='family-plan-documents' and private.family_plan_file_access(name,true));
 create policy fp_file_read on storage.objects for select to authenticated using(bucket_id='family-plan-documents' and private.family_plan_file_access(name,false));
 -- No public bucket, public URLs, update/delete policies, or clinical information in source.
+
+-- Bind an explicitly invited, verified account on first sign-in. Once bound,
+-- a later account with the same email cannot inherit its access.
+create function private.family_plan_claim_impl()
+returns integer language plpgsql security definer set search_path='' as $$
+declare n integer; e text; uid uuid:=auth.uid();
+begin
+ if uid is null then raise exception 'Sign in first'; end if;
+ select lower(u.email) into e from auth.users u where u.id=uid and u.email_confirmed_at is not null;
+ if e is null then raise exception 'Verified email required'; end if;
+ update private.family_plan_access a set bound_user_id=uid
+ where a.email=e and a.active and a.bound_user_id is null and a.role<>'coordinator'
+ and a.consent_attested_at is not null and exists(select 1 from public.family_plan_workspaces w where w.id=a.plan_id and w.active);
+ get diagnostics n=row_count;
+ return n;
+end $$;
+revoke all on function private.family_plan_claim_impl() from public,anon;
+grant execute on function private.family_plan_claim_impl() to authenticated;
+create function public.family_plan_claim() returns integer language sql security invoker set search_path='' as $$ select private.family_plan_claim_impl() $$;
+revoke all on function public.family_plan_claim() from public,anon;
+grant execute on function public.family_plan_claim() to authenticated;
