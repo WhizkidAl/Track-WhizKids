@@ -1,0 +1,7 @@
+# Serve only the Tracker's browser assets from the repository root.
+/*
+!/*.html
+!/*.css
+!/*.js
+!/*.webmanifest
+!/icons/
